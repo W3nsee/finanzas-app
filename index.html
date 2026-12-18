@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Finanzas" />
@@ -81,27 +82,11 @@
     .auth-box h1 { font-size: 26px; margin-bottom: 6px; }
     .auth-box p { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
 
-    /* Password wrapper */
-    .pass-wrap {
-      position: relative;
-      margin-bottom: 12px;
-    }
-    .pass-wrap input {
-      margin-bottom: 0;
-      padding-right: 48px;
-    }
+    .pass-wrap { position: relative; margin-bottom: 12px; }
+    .pass-wrap input { margin-bottom: 0; padding-right: 48px; }
     .toggle-pass {
-      position: absolute;
-      right: 10px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: none;
-      border: none;
-      color: var(--muted);
-      font-size: 18px;
-      cursor: pointer;
-      padding: 6px;
-      line-height: 1;
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 6px; line-height: 1;
     }
 
     /* Inputs & Buttons */
@@ -137,6 +122,7 @@
     /* Header & Balance */
     .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
     .top-bar h2 { font-size: 20px; font-weight: 700; }
+    .top-actions { display: flex; gap: 8px; align-items: center; }
     .badge {
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -144,6 +130,7 @@
       border-radius: 999px;
       font-size: 12px;
       color: var(--muted);
+      cursor: pointer;
     }
 
     .hero-card {
@@ -194,13 +181,22 @@
     .progress-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.3s; }
 
     /* Chat Assistant */
-    .chat-box { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+    .ai-status {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; font-size: 12px;
+    }
+    .chat-box {
+      display: flex; flex-direction: column; gap: 10px;
+      margin-bottom: 14px; max-height: 52vh; overflow-y: auto; padding-right: 2px;
+    }
     .msg {
       padding: 14px 16px;
       border-radius: 18px;
       font-size: 14px;
-      line-height: 1.45;
+      line-height: 1.5;
       max-width: 92%;
+      word-wrap: break-word;
     }
     .msg.bot { background: var(--surface); border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 4px; }
     .msg.user { background: var(--accent); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
@@ -280,7 +276,10 @@
   <div id="app-view" class="container hidden">
     <div class="top-bar">
       <h2 id="view-title">Resumen</h2>
-      <button class="badge" id="btn-logout">Salir</button>
+      <div class="top-actions">
+        <button class="badge" onclick="openModal('settings')">⚙️ IA</button>
+        <button class="badge" id="btn-logout">Salir</button>
+      </div>
     </div>
 
     <!-- TAB 1: INICIO -->
@@ -330,16 +329,20 @@
 
     <!-- TAB 3: ASISTENTE -->
     <div id="tab-chat" class="hidden">
+      <div class="ai-status">
+        <span id="ai-status-text">🔴 Gemini IA no configurada</span>
+        <button class="badge" onclick="openModal('settings')">Configurar llave</button>
+      </div>
       <div class="chip-row">
-        <button class="chip" onclick="askAssistant('reparto')">📊 ¿Cómo reparto $2,500?</button>
-        <button class="chip" onclick="askAssistant('colchon')">🛡️ ¿Cómo va mi colchón?</button>
-        <button class="chip" onclick="askAssistant('gastar')">🤔 ¿Cuánto puedo gastar hoy?</button>
-        <button class="chip" onclick="askAssistant('rendimiento')">📈 Mis rendimientos (13%)</button>
+        <button class="chip" onclick="sendChatPrompt('¿Cómo debo repartir mi próxima nómina de $2,500?')">📊 Reparto nómina</button>
+        <button class="chip" onclick="sendChatPrompt('Analiza cómo va mi colchón para la moto y cuánto me falta')">🛡️ Mi colchón</button>
+        <button class="chip" onclick="sendChatPrompt('¿Cuánto puedo gastar hoy sin desajustarme?')">🤔 Tope de hoy</button>
+        <button class="chip" onclick="sendChatPrompt('¿Qué estrategia me recomiendas para mis rendimientos al 13%?')">📈 Rendimientos</button>
       </div>
       <div class="chat-box" id="chat-messages"></div>
       <div class="row">
-        <input type="number" id="chat-amount-input" placeholder="Ej. ¿Puedo gastar 350?" style="margin-bottom:0;" />
-        <button class="btn btn-primary" style="width:auto; padding:14px 18px;" onclick="askCustomSpend()">Consultar</button>
+        <input type="text" id="chat-text-input" placeholder="Pregúntale lo que quieras a tu asesor..." style="margin-bottom:0;" onkeydown="if(event.key==='Enter') sendChatPrompt()" />
+        <button class="btn btn-primary" id="btn-send-chat" style="width:auto; padding:14px 18px;" onclick="sendChatPrompt()">Enviar</button>
       </div>
     </div>
   </div>
@@ -361,7 +364,6 @@
     import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // Toast helper (sin popups nativos)
     window.showToast = (msg, type = "success") => {
       const box = document.getElementById("toast-container");
       const el = document.createElement("div");
@@ -373,7 +375,7 @@
 
     // 👇 PEGA AQUÍ SOLO LOS VALORES DE TU FIREBASE CONFIG
     const firebaseConfig = {
-       apiKey: "AIzaSyCyTLIPGHr089D2gDQjVu3nQpMqilcBjjo",
+      apiKey: "AIzaSyCyTLIPGHr089D2gDQjVu3nQpMqilcBjjo",
   authDomain: "finanzas-app-1a636.firebaseapp.com",
   projectId: "finanzas-app-1a636",
   storageBucket: "finanzas-app-1a636.firebasestorage.app",
@@ -391,8 +393,10 @@
 
     let currentUser = null;
     let userData = null;
+    let chatHistory = [];
 
     const DEFAULT_DATA = {
+      geminiApiKey: "",
       pockets: [
         { id: "colchon", name: "Emergencias / Colchón", bank: "Revolut", balance: 1300.00, apy: 13, goal: 14000 },
         { id: "gasolina", name: "Gasolina", bank: "Revolut", balance: 300.00, apy: 0, goal: 900 },
@@ -411,7 +415,6 @@
       ]
     };
 
-    // Toggle mostrar/ocultar contraseña
     const emailInput = document.getElementById("auth-email");
     const passInput = document.getElementById("auth-pass");
     const togglePassBtn = document.getElementById("btn-toggle-pass");
@@ -436,20 +439,17 @@
       }
     }
 
-    // Auth Listeners con feedback claro
     btnLogin.onclick = async () => {
       const email = emailInput.value.trim();
       const pass = passInput.value;
       if (!email || !pass) return showToast("Escribe tu correo y contraseña", "warning");
-      btnLogin.disabled = true;
-      btnLogin.textContent = "Entrando...";
+      btnLogin.disabled = true; btnLogin.textContent = "Entrando...";
       try {
         await signInWithEmailAndPassword(auth, email, pass);
       } catch (e) {
         showToast(`Error al entrar: ${e.code || e.message}`, "error");
       } finally {
-        btnLogin.disabled = false;
-        btnLogin.textContent = "Iniciar Sesión";
+        btnLogin.disabled = false; btnLogin.textContent = "Iniciar Sesión";
       }
     };
 
@@ -457,16 +457,14 @@
       const email = emailInput.value.trim();
       const pass = passInput.value;
       if (!email || pass.length < 6) return showToast("Usa un correo válido y contraseña de mín. 6 caracteres", "warning");
-      btnRegister.disabled = true;
-      btnRegister.textContent = "Creando cuenta...";
+      btnRegister.disabled = true; btnRegister.textContent = "Creando cuenta...";
       try {
         await createUserWithEmailAndPassword(auth, email, pass);
         showToast("Cuenta creada, cargando tus apartados...");
       } catch (e) {
         showToast(`Error al crear cuenta: ${e.code || e.message}`, "error");
       } finally {
-        btnRegister.disabled = false;
-        btnRegister.textContent = "Crear Cuenta Nueva";
+        btnRegister.disabled = false; btnRegister.textContent = "Crear Cuenta Nueva";
       }
     };
 
@@ -480,6 +478,7 @@
           const snap = await getDoc(ref);
           if (snap.exists()) {
             userData = snap.data();
+            if (userData.geminiApiKey === undefined) userData.geminiApiKey = "";
           } else {
             userData = JSON.parse(JSON.stringify(DEFAULT_DATA));
             await setDoc(ref, userData);
@@ -508,6 +507,14 @@
       document.getElementById("total-balance").textContent = fmt(total);
       document.getElementById("est-yield").textContent = `+${fmt(yearlyYield)}/año`;
       document.getElementById("free-balance").textContent = fmt(free);
+
+      // Estado de IA
+      const aiStatus = document.getElementById("ai-status-text");
+      if (userData.geminiApiKey && userData.geminiApiKey.trim().length > 10) {
+        aiStatus.textContent = "🟢 Gemini IA conectada";
+      } else {
+        aiStatus.textContent = "🔴 Gemini IA no configurada";
+      }
 
       document.getElementById("pockets-list").innerHTML = userData.pockets.map(p => {
         const pct = Math.min(100, Math.round((p.balance / (p.goal || 1)) * 100));
@@ -571,7 +578,15 @@
       const m = document.getElementById("modal-content");
       const pocketOpts = userData.pockets.map(p => `<option value="${p.id}">${p.name} (${fmt(p.balance)})</option>`).join("");
 
-      if (type === "income") {
+      if (type === "settings") {
+        m.innerHTML = `
+          <div class="modal-header"><h3>Ajustes de Gemini IA</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
+          <p class="pocket-sub" style="margin-bottom:12px; line-height:1.4;">
+            Pega aquí tu API Key gratuita de Google AI Studio. Se guarda de forma privada en tu cuenta de Firebase (nunca en GitHub).
+          </p>
+          <input type="password" id="gemini-key-input" value="${userData.geminiApiKey || ''}" placeholder="AIzaSy..." />
+          <button class="btn btn-primary" onclick="saveApiKey()">Guardar Llave de IA</button>`;
+      } else if (type === "income") {
         m.innerHTML = `
           <div class="modal-header"><h3>Registrar Ingreso</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
           <select id="inc-kind" onchange="prefillIncome()">
@@ -603,6 +618,13 @@
     };
 
     window.closeModal = () => document.getElementById("modal-backdrop").classList.add("hidden");
+
+    window.saveApiKey = async () => {
+      userData.geminiApiKey = document.getElementById("gemini-key-input").value.trim();
+      await saveData();
+      showToast("Llave de Gemini guardada en tu cuenta");
+      closeModal();
+    };
 
     window.prefillIncome = () => {
       const k = document.getElementById("inc-kind").value;
@@ -689,51 +711,97 @@
       document.getElementById("view-title").textContent = titles[tab];
     };
 
-    function addMsg(text, sender = "bot") {
+    // --- GEMINI AI CHAT ---
+    function formatMarkdownSimple(text) {
+      return text
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/\*\*(.*?)\*\*/g, "<b>$1</b>")
+        .replace(/\n/g, "<br>");
+    }
+
+    function addMsg(htmlText, sender = "bot") {
       const box = document.getElementById("chat-messages");
       const div = document.createElement("div");
       div.className = `msg ${sender}`;
-      div.innerHTML = text;
+      div.innerHTML = htmlText;
       box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
     }
 
     function initChat() {
+      chatHistory = [];
       document.getElementById("chat-messages").innerHTML = "";
-      addMsg("¡Hola! Soy tu asistente financiero. Tengo cargadas tus reglas para proteger el pago de tu moto y hacer crecer tu colchón en Revolut al 13%. Elige una consulta rápida o pregúntame si puedes hacer un gasto.");
+      addMsg("¡Hola! Soy tu asesor financiero con <b>Gemini IA</b>. Conozco tus apartados, tu meta de colchón en Revolut al 13% y tus fechas de pago. Pregúntame lo que quieras.");
     }
 
-    window.askAssistant = (topic) => {
-      const colchon = userData.pockets.find(p => p.id === "colchon").balance;
-      const libres = userData.pockets.find(p => p.id === "libres").balance;
-      const dailyYield = (colchon * 0.13) / 365;
+    function buildSystemPrompt() {
+      const pocketsStr = userData.pockets.map(p => `- ${p.name} (${p.bank}): ${fmt(p.balance)} (Meta: ${fmt(p.goal)}, Rendimiento: ${p.apy}% anual)`).join("\n");
+      const debtsStr = userData.debts.map(d => `- ${d.name}: ${fmt(d.amount)}/mes, día límite ${d.dueDay}, faltan ${d.monthsLeft} meses (${d.note})`).join("\n");
+      const txStr = userData.transactions.slice(0, 6).map(t => `- ${t.date}: ${t.desc} (${t.type} ${fmt(t.amount)})`).join("\n");
 
-      if (topic === "reparto") {
-        addMsg("¿Cómo reparto $2,500 de nómina?", "user");
-        addMsg(`Con tu plan actual (Etapa con Beca):<br>• <b>$900 (36%)</b> → Colchón Revolut 13%<br>• <b>$550 (22%)</b> → Pagos Fijos<br>• <b>$225 (9%)</b> → Gasolina<br>• <b>$825 (33%)</b> → Gastos Libres`);
-      } else if (topic === "colchon") {
-        const pct = Math.round((colchon / 14000) * 100);
-        addMsg("¿Cómo va mi colchón?", "user");
-        addMsg(`Llevas <b>${fmt(colchon)}</b> de tu meta inicial de $14,000 (${pct}%). Esto ya cubre <b>${(colchon/3570).toFixed(1)} mensualidades</b> de tu moto.`);
-      } else if (topic === "gastar") {
-        addMsg("¿Cuánto puedo gastar hoy?", "user");
-        addMsg(`Tienes <b>${fmt(libres)}</b> en Gastos Libres. Para llegar tranquilo al fin de semana, te recomiendo un tope de <b>${fmt(libres / 4)} por día</b>.`);
-      } else if (topic === "rendimiento") {
-        addMsg("Mis rendimientos al 13%", "user");
-        addMsg(`Tu colchón de ${fmt(colchon)} al 13% anual te genera aprox. <b>${fmt(dailyYield)} diarios</b> (${fmt(dailyYield * 30)}/mes). Entre más rápido subas a $14,000, generarás ~$151 mensuales solo de intereses.`);
-      }
-    };
+      return `Eres un asesor financiero personal directo, práctico y amigable en México (moneda MXN).
+DATOS REALES DEL USUARIO HOY:
+Apartados actuales:
+${pocketsStr}
 
-    window.askCustomSpend = () => {
-      const val = parseFloat(document.getElementById("chat-amount-input").value);
-      if (!val || val <= 0) return;
-      const libres = userData.pockets.find(p => p.id === "libres").balance;
-      addMsg(`¿Puedo gastar ${fmt(val)} hoy?`, "user");
-      if (val <= libres) {
-        addMsg(`✅ <b>Sí puedes.</b> Te quedarían <b>${fmt(libres - val)}</b> en Gastos Libres sin tocar tu gasolina ni tu colchón de la moto.`);
-      } else {
-        addMsg(`🛑 <b>Te recomiendo no hacerlo.</b> Solo tienes ${fmt(libres)} en Gastos Libres; te faltarían ${fmt(val - libres)} y pondrías en riesgo tus apartados.`);
+Deudas / Pagos fijos:
+${debtsStr}
+
+Últimos movimientos:
+${txStr}
+
+REGLAS DEL USUARIO:
+- Nómina semanal variable (~$2,500; puede ser $2,333.33 o $2,666.66) pagada sábado o domingo.
+- Prioridad #1: construir y mantener un colchón permanente en Revolut (13% anual) para asegurar el pago puntual de la moto ($3,570/mes) cuando termine la beca JCF en febrero.
+- Gasolina: ~$300 cada 10 días.
+- Propinas: regla 70% al colchón / 30% a gastos libres.
+- Responde de forma concisa, clara, con cifras exactas basadas en los datos de arriba y consejos accionables.`;
+    }
+
+    window.sendChatPrompt = async (presetText = null) => {
+      const input = document.getElementById("chat-text-input");
+      const btn = document.getElementById("btn-send-chat");
+      const text = (presetText || input.value).trim();
+      if (!text) return;
+
+      if (!userData.geminiApiKey || userData.geminiApiKey.trim().length < 10) {
+        showToast("Primero pega tu API Key de Gemini en ⚙️ IA", "warning");
+        openModal("settings");
+        return;
       }
-      document.getElementById("chat-amount-input").value = "";
+
+      if (!presetText) input.value = "";
+      addMsg(formatMarkdownSimple(text), "user");
+      const loadingBubble = addMsg("Analizando tus números...", "bot");
+      btn.disabled = true;
+
+      chatHistory.push({ role: "user", parts: [{ text }] });
+      const recentHistory = chatHistory.slice(-8);
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(userData.geminiApiKey.trim())}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: buildSystemPrompt() }] },
+            contents: recentHistory
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error?.message || `Error HTTP ${res.status}`);
+        }
+
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No pude generar una respuesta.";
+        chatHistory.push({ role: "model", parts: [{ text: reply }] });
+        loadingBubble.innerHTML = formatMarkdownSimple(reply);
+      } catch (e) {
+        loadingBubble.innerHTML = `⚠️ Error al conectar con Gemini: ${e.message}`;
+      } finally {
+        btn.disabled = false;
+      }
     };
   </script>
 </body>
