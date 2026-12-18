@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Finanzas" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2830/2830284.png" />
+  <title>Finanzas Pro</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #141416;
+      --surface-2: #1e1e22;
+      --border: #2a2a30;
+      --text: #ffffff;
+      --muted: #8e8e93;
+      --accent: #0075eb;
+      --green: #30d158;
+      --yellow: #ffd60a;
+      --red: #ff453a;
+      --purple: #bf5af2;
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+      overflow-x: hidden;
+    }
+
+    .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+    .hidden { display: none !important; }
+
+    /* Toast In-Page */
+    #toast-container {
+      position: fixed;
+      top: calc(16px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      width: calc(100% - 32px);
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: #242428;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 14px 16px;
+      border-radius: 16px;
+      font-size: 14px;
+      font-weight: 500;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      animation: slideDown 0.25s ease;
+    }
+    .toast.success { border-left: 4px solid var(--green); }
+    .toast.warning { border-left: 4px solid var(--yellow); }
+    .toast.error { border-left: 4px solid var(--red); }
+    @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Auth Screen */
+    .auth-box {
+      margin-top: 12vh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 28px 22px;
+      text-align: center;
+    }
+    .auth-box h1 { font-size: 26px; margin-bottom: 6px; }
+    .auth-box p { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+
+    /* Inputs & Buttons */
+    input, select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 14px 16px;
+      border-radius: 14px;
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:active { opacity: 0.75; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-green { background: var(--green); color: #000; }
+    .btn-red { background: rgba(255,69,58,0.16); color: var(--red); }
+
+    /* Header & Balance */
+    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .top-bar h2 { font-size: 20px; font-weight: 700; }
+    .badge {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .hero-card {
+      background: linear-gradient(145deg, #17171b, #0d0d10);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+    .hero-label { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+    .hero-amount { font-size: 38px; font-weight: 800; letter-spacing: -1px; margin-bottom: 14px; }
+    .hero-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-pill { background: var(--surface-2); padding: 10px 12px; border-radius: 14px; }
+    .stat-pill span { display: block; font-size: 11px; color: var(--muted); }
+    .stat-pill strong { font-size: 15px; color: var(--text); }
+
+    /* Quick Actions */
+    .quick-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+    .action-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 14px 8px;
+      border-radius: 18px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .action-btn span { display: block; font-size: 20px; margin-bottom: 4px; }
+
+    /* Cards & Lists */
+    .section-title { font-size: 14px; color: var(--muted); font-weight: 600; margin: 18px 0 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 10px;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .pocket-name { font-weight: 600; font-size: 15px; }
+    .pocket-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pocket-amt { font-weight: 700; font-size: 16px; text-align: right; }
+    .apy-tag { color: var(--green); font-size: 11px; font-weight: 600; }
+
+    .progress-bar { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+    .progress-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.3s; }
+
+    /* Chat Assistant */
+    .chat-box { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+    .msg {
+      padding: 14px 16px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.45;
+      max-width: 92%;
+    }
+    .msg.bot { background: var(--surface); border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 4px; }
+    .msg.user { background: var(--accent); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(16,16,18,0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+      z-index: 100;
+    }
+    .nav-item {
+      background: none; border: none; color: var(--muted);
+      font-size: 11px; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      cursor: pointer; padding: 4px 12px;
+    }
+    .nav-item.active { color: var(--text); }
+    .nav-item span { font-size: 20px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(6px);
+      display: flex; align-items: flex-end; justify-content: center;
+      z-index: 500;
+    }
+    .modal {
+      width: 100%; max-width: 480px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 26px 26px 0 0;
+      padding: 22px 20px calc(24px + env(safe-area-inset-bottom));
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .modal-header h3 { font-size: 18px; }
+    .close-btn { background: var(--surface-2); border: none; color: var(--text); width: 32px; height: 32px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="toast-container"></div>
+
+  <!-- AUTH VIEW -->
+  <div id="auth-view" class="container">
+    <div class="auth-box">
+      <h1>Finanzas Pro</h1>
+      <p>Tu asistente financiero estilo Revolut en la nube</p>
+      <input type="email" id="auth-email" placeholder="Correo electrónico" />
+      <input type="password" id="auth-pass" placeholder="Contraseña (mín. 6 caracteres)" />
+      <button class="btn btn-primary" id="btn-login" style="margin-bottom:10px;">Iniciar Sesión</button>
+      <button class="btn btn-secondary" id="btn-register">Crear Cuenta Nueva</button>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="app-view" class="container hidden">
+    <div class="top-bar">
+      <h2 id="view-title">Resumen</h2>
+      <button class="badge" id="btn-logout">Salir</button>
+    </div>
+
+    <!-- TAB 1: INICIO -->
+    <div id="tab-home">
+      <div class="hero-card">
+        <div class="hero-label">Patrimonio Total</div>
+        <div class="hero-amount" id="total-balance">$0.00</div>
+        <div class="hero-stats">
+          <div class="stat-pill">
+            <span>Rendimiento anual est.</span>
+            <strong id="est-yield" style="color:var(--green);">+$0.00/año</strong>
+          </div>
+          <div class="stat-pill">
+            <span>Libre para gastar</span>
+            <strong id="free-balance">$0.00</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+        <button class="action-btn" onclick="openModal('income')"><span>💰</span>Ingreso</button>
+        <button class="action-btn" onclick="openModal('expense')"><span>💸</span>Gasto</button>
+        <button class="action-btn" onclick="openModal('transfer')"><span>🔄</span>Mover</button>
+      </div>
+
+      <div class="section-title">Tus Apartados (Cajas)</div>
+      <div id="pockets-list"></div>
+
+      <div class="section-title">Últimos Movimientos</div>
+      <div id="recent-tx"></div>
+    </div>
+
+    <!-- TAB 2: PAGOS FIJOS -->
+    <div id="tab-debts" class="hidden">
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="pocket-sub">Compromiso mensual total</div>
+            <div style="font-size:22px; font-weight:800; margin-top:4px;" id="debts-total">$0.00</div>
+          </div>
+          <div class="badge" id="stage-badge">Etapa: Con Beca</div>
+        </div>
+      </div>
+      <div class="section-title">Calendario de Deudas</div>
+      <div id="debts-list"></div>
+    </div>
+
+    <!-- TAB 3: ASISTENTE -->
+    <div id="tab-chat" class="hidden">
+      <div class="chip-row">
+        <button class="chip" onclick="askAssistant('reparto')">📊 ¿Cómo reparto $2,500?</button>
+        <button class="chip" onclick="askAssistant('colchon')">🛡️ ¿Cómo va mi colchón?</button>
+        <button class="chip" onclick="askAssistant('gastar')">🤔 ¿Cuánto puedo gastar hoy?</button>
+        <button class="chip" onclick="askAssistant('rendimiento')">📈 Mis rendimientos (13%)</button>
+      </div>
+      <div class="chat-box" id="chat-messages"></div>
+      <div class="row">
+        <input type="number" id="chat-amount-input" placeholder="Ej. ¿Puedo gastar 350?" style="margin-bottom:0;" />
+        <button class="btn btn-primary" style="width:auto; padding:14px 18px;" onclick="askCustomSpend()">Consultar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav id="bottom-nav" class="bottom-nav hidden">
+    <button class="nav-item active" onclick="switchTab('home', this)"><span>🏠</span>Inicio</button>
+    <button class="nav-item" onclick="switchTab('debts', this)"><span>📅</span>Pagos</button>
+    <button class="nav-item" onclick="switchTab('chat', this)"><span>🤖</span>Asistente</button>
+  </nav>
+
+  <!-- MODAL -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+    <div class="modal" id="modal-content"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // 👇 PEGA AQUÍ TU FIREBASE CONFIG (reemplaza todo este objeto)
+    const firebaseConfig = {
+        apiKey: "AIzaSyCyTLIPGHr089D2gDQjVu3nQpMqilcBjjo",
+        authDomain: "finanzas-app-1a636.firebaseapp.com",
+        projectId: "finanzas-app-1a636",
+        storageBucket: "finanzas-app-1a636.firebasestorage.app",
+        messagingSenderId: "416684598908",
+        appId: "1:416684598908:web:2f851eeef2dce11c2b0bf9"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentUser = null;
+    let userData = null;
+
+    const DEFAULT_DATA = {
+      pockets: [
+        { id: "colchon", name: "Emergencias / Colchón", bank: "Revolut", balance: 1300.00, apy: 13, goal: 14000 },
+        { id: "gasolina", name: "Gasolina", bank: "Revolut", balance: 300.00, apy: 0, goal: 900 },
+        { id: "libres", name: "Gastos Libres", bank: "Revolut", balance: 320.81, apy: 0, goal: 825 },
+        { id: "fijos", name: "Pagos Fijos (Blindaje)", bank: "Revolut", balance: 0.00, apy: 13, goal: 2130 },
+        { id: "inversion", name: "Inversión / Metas", bank: "Cetes / SOFIPO", balance: 0.00, apy: 10, goal: 10000 }
+      ],
+      debts: [
+        { id: "moto", name: "Moto (Prioridad #1)", amount: 3570, dueDay: 28, monthsLeft: 34, note: "Cubierta por Beca hasta Feb" },
+        { id: "tel", name: "Teléfono", amount: 1099, dueDay: 9, monthsLeft: 3, note: "Se liquida pronto" },
+        { id: "refri", name: "Refrigerador", amount: 617, dueDay: 19, monthsLeft: 13, note: "Pago fijo mensual" },
+        { id: "ropa", name: "Ropa", amount: 414, dueDay: 19, monthsLeft: 7, note: "Pago fijo mensual" }
+      ],
+      transactions: [
+        { id: Date.now(), type: "income", amount: 1920.81, desc: "Saldo inicial Revolut", pocket: "colchon", date: new Date().toLocaleDateString('es-MX') }
+      ]
+    };
+
+    // Toast helper (sin popups nativos)
+    window.showToast = (msg, type = "success") => {
+      const box = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    };
+
+    const fmt = (n) => "$" + Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    async function saveData() {
+      if (!currentUser) return;
+      await setDoc(doc(db, "users", currentUser.uid), userData);
+      renderAll();
+    }
+
+    // Auth Listeners
+    document.getElementById("btn-login").onclick = async () => {
+      try {
+        await signInWithEmailAndPassword(auth, document.getElementById("auth-email").value, document.getElementById("auth-pass").value);
+      } catch (e) { showToast("Error al iniciar sesión: revisa correo y contraseña", "error"); }
+    };
+
+    document.getElementById("btn-register").onclick = async () => {
+      try {
+        await createUserWithEmailAndPassword(auth, document.getElementById("auth-email").value, document.getElementById("auth-pass").value);
+        showToast("Cuenta creada con tus apartados iniciales");
+      } catch (e) { showToast("No se pudo crear la cuenta (mín. 6 caracteres)", "error"); }
+    };
+
+    document.getElementById("btn-logout").onclick = () => signOut(auth);
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        currentUser = user;
+        const ref = doc(db, "users", user.uid);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          userData = snap.data();
+        } else {
+          userData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+          await setDoc(ref, userData);
+        }
+        document.getElementById("auth-view").classList.add("hidden");
+        document.getElementById("app-view").classList.remove("hidden");
+        document.getElementById("bottom-nav").classList.remove("hidden");
+        renderAll();
+        initChat();
+      } else {
+        currentUser = null;
+        document.getElementById("auth-view").classList.remove("hidden");
+        document.getElementById("app-view").classList.add("hidden");
+        document.getElementById("bottom-nav").classList.add("hidden");
+      }
+    });
+
+    function renderAll() {
+      const total = userData.pockets.reduce((s, p) => s + p.balance, 0);
+      const yearlyYield = userData.pockets.reduce((s, p) => s + (p.balance * (p.apy / 100)), 0);
+      const free = userData.pockets.find(p => p.id === "libres")?.balance || 0;
+
+      document.getElementById("total-balance").textContent = fmt(total);
+      document.getElementById("est-yield").textContent = `+${fmt(yearlyYield)}/año`;
+      document.getElementById("free-balance").textContent = fmt(free);
+
+      // Pockets
+      document.getElementById("pockets-list").innerHTML = userData.pockets.map(p => {
+        const pct = Math.min(100, Math.round((p.balance / (p.goal || 1)) * 100));
+        return `
+          <div class="card">
+            <div class="row">
+              <div>
+                <div class="pocket-name">${p.name}</div>
+                <div class="pocket-sub">${p.bank} ${p.apy > 0 ? `• <span class="apy-tag">${p.apy}% anual</span>` : ''}</div>
+              </div>
+              <div class="pocket-amt">${fmt(p.balance)}</div>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join("");
+
+      // Recent TX
+      document.getElementById("recent-tx").innerHTML = userData.transactions.slice(0, 8).map(t => `
+        <div class="card">
+          <div class="row">
+            <div>
+              <div class="pocket-name">${t.desc}</div>
+              <div class="pocket-sub">${t.date}</div>
+            </div>
+            <div class="pocket-amt" style="color:${t.type==='income'?'var(--green)':t.type==='expense'?'var(--red)':'var(--text)'}">
+              ${t.type==='income'?'+':t.type==='expense'?'-':''}${fmt(t.amount)}
+            </div>
+          </div>
+        </div>`).join("");
+
+      // Debts
+      const debtsTotal = userData.debts.filter(d => d.monthsLeft > 0).reduce((s, d) => s + d.amount, 0);
+      document.getElementById("debts-total").textContent = fmt(debtsTotal);
+      document.getElementById("debts-list").innerHTML = userData.debts.map(d => `
+        <div class="card">
+          <div class="row">
+            <div>
+              <div class="pocket-name">${d.name}</div>
+              <div class="pocket-sub">Día límite: ${d.dueDay} • Faltan ${d.monthsLeft} meses • ${d.note}</div>
+            </div>
+            <div class="pocket-amt">${fmt(d.amount)}</div>
+          </div>
+          ${d.monthsLeft > 0 ? `<button class="btn btn-secondary" style="margin-top:12px; padding:10px;" onclick="payDebt('${d.id}')">Registrar pago de este mes</button>` : `<div class="apy-tag" style="margin-top:8px;">✅ Liquidado</div>`}
+        </div>`).join("");
+    }
+
+    window.payDebt = async (id) => {
+      const debt = userData.debts.find(d => d.id === id);
+      const fijos = userData.pockets.find(p => p.id === "fijos");
+      if (!debt || debt.monthsLeft <= 0) return;
+      debt.monthsLeft -= 1;
+      if (fijos.balance >= debt.amount) fijos.balance -= debt.amount;
+      userData.transactions.unshift({
+        id: Date.now(), type: "expense", amount: debt.amount,
+        desc: `Pago mensual: ${debt.name}`, pocket: "fijos",
+        date: new Date().toLocaleDateString('es-MX')
+      });
+      await saveData();
+      showToast(`Pago de ${debt.name} registrado. Faltan ${debt.monthsLeft} meses.`);
+    };
+
+    // Modals
+    window.openModal = (type) => {
+      const m = document.getElementById("modal-content");
+      const pocketOpts = userData.pockets.map(p => `<option value="${p.id}">${p.name} (${fmt(p.balance)})</option>`).join("");
+
+      if (type === "income") {
+        m.innerHTML = `
+          <div class="modal-header"><h3>Registrar Ingreso</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
+          <select id="inc-kind" onchange="prefillIncome()">
+            <option value="nomina">Nómina Semanal (Reparto automático)</option>
+            <option value="propina">Propinas (Regla 70/30)</option>
+            <option value="beca">Sobrante Beca JCF ($1,130)</option>
+            <option value="otro">Otro ingreso (Elegir apartado)</option>
+          </select>
+          <input type="number" id="inc-amount" value="2500" step="0.01" placeholder="Monto exacto" />
+          <input type="text" id="inc-desc" value="Nómina semanal" placeholder="Descripción" />
+          <div id="inc-pocket-wrap" class="hidden"><select id="inc-pocket">${pocketOpts}</select></div>
+          <button class="btn btn-green" onclick="submitIncome()">Guardar y Repartir</button>`;
+      } else if (type === "expense") {
+        m.innerHTML = `
+          <div class="modal-header"><h3>Registrar Gasto</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
+          <input type="number" id="exp-amount" step="0.01" placeholder="Monto gastado" />
+          <input type="text" id="exp-desc" placeholder="¿En qué gastaste?" />
+          <select id="exp-pocket">${pocketOpts}</select>
+          <button class="btn btn-red" onclick="submitExpense()">Registrar Gasto</button>`;
+      } else {
+        m.innerHTML = `
+          <div class="modal-header"><h3>Mover entre Apartados</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
+          <label class="pocket-sub">Desde:</label><select id="tr-from">${pocketOpts}</select>
+          <label class="pocket-sub">Hacia:</label><select id="tr-to">${pocketOpts}</select>
+          <input type="number" id="tr-amount" step="0.01" placeholder="Monto a mover" />
+          <button class="btn btn-primary" onclick="submitTransfer()">Confirmar Movimiento</button>`;
+      }
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    };
+
+    window.closeModal = () => document.getElementById("modal-backdrop").classList.add("hidden");
+
+    window.prefillIncome = () => {
+      const k = document.getElementById("inc-kind").value;
+      const amt = document.getElementById("inc-amount");
+      const desc = document.getElementById("inc-desc");
+      const wrap = document.getElementById("inc-pocket-wrap");
+      wrap.classList.add("hidden");
+      if (k === "nomina") { amt.value = 2500; desc.value = "Nómina semanal"; }
+      else if (k === "propina") { amt.value = ""; desc.value = "Propinas"; }
+      else if (k === "beca") { amt.value = 1130; desc.value = "Sobrante Beca JCF"; }
+      else { amt.value = ""; desc.value = "Ingreso extra"; wrap.classList.remove("hidden"); }
+    };
+
+    window.submitIncome = async () => {
+      const kind = document.getElementById("inc-kind").value;
+      const amount = parseFloat(document.getElementById("inc-amount").value);
+      const desc = document.getElementById("inc-desc").value || "Ingreso";
+      if (!amount || amount <= 0) return showToast("Ingresa un monto válido", "warning");
+
+      const getP = (id) => userData.pockets.find(p => p.id === id);
+
+      if (kind === "nomina") {
+        // Etapa actual (Con Beca): 22% Fijos, 9% Gasolina, 36% Colchón, 33% Libres
+        getP("fijos").balance += amount * 0.22;
+        getP("gasolina").balance += amount * 0.09;
+        getP("colchon").balance += amount * 0.36;
+        getP("libres").balance += amount * 0.33;
+        showToast(`Nómina repartida: ${fmt(amount*0.36)} al Colchón y ${fmt(amount*0.22)} a Pagos Fijos`);
+      } else if (kind === "propina") {
+        getP("colchon").balance += amount * 0.70;
+        getP("libres").balance += amount * 0.30;
+        showToast(`Propina 70/30: ${fmt(amount*0.70)} al Colchón y ${fmt(amount*0.30)} a Libres`);
+      } else if (kind === "beca") {
+        getP("colchon").balance += amount;
+        showToast(`${fmt(amount)} sumados directo a tu Colchón al 13%`);
+      } else {
+        const pid = document.getElementById("inc-pocket").value;
+        getP(pid).balance += amount;
+        showToast("Ingreso registrado correctamente");
+      }
+
+      userData.transactions.unshift({ id: Date.now(), type: "income", amount, desc, date: new Date().toLocaleDateString('es-MX') });
+      await saveData();
+      closeModal();
+    };
+
+    window.submitExpense = async () => {
+      const amount = parseFloat(document.getElementById("exp-amount").value);
+      const desc = document.getElementById("exp-desc").value || "Gasto";
+      const pid = document.getElementById("exp-pocket").value;
+      if (!amount || amount <= 0) return showToast("Ingresa un monto válido", "warning");
+
+      const pocket = userData.pockets.find(p => p.id === pid);
+      if (pid === "fijos") showToast("⚠️ Cuidado: tomaste dinero de tu Blindaje de Pagos Fijos", "warning");
+      if (amount > pocket.balance) showToast("Aviso: superaste el límite de este apartado", "warning");
+
+      pocket.balance -= amount;
+      userData.transactions.unshift({ id: Date.now(), type: "expense", amount, desc: `${desc} (${pocket.name})`, date: new Date().toLocaleDateString('es-MX') });
+      await saveData();
+      closeModal();
+    };
+
+    window.submitTransfer = async () => {
+      const from = document.getElementById("tr-from").value;
+      const to = document.getElementById("tr-to").value;
+      const amount = parseFloat(document.getElementById("tr-amount").value);
+      if (from === to || !amount || amount <= 0) return showToast("Revisa los apartados y el monto", "warning");
+
+      const pFrom = userData.pockets.find(p => p.id === from);
+      const pTo = userData.pockets.find(p => p.id === to);
+      pFrom.balance -= amount;
+      pTo.balance += amount;
+      userData.transactions.unshift({ id: Date.now(), type: "transfer", amount, desc: `De ${pFrom.name} a ${pTo.name}`, date: new Date().toLocaleDateString('es-MX') });
+      await saveData();
+      showToast("Movimiento realizado");
+      closeModal();
+    };
+
+    // Navigation
+    window.switchTab = (tab, btn) => {
+      ["home", "debts", "chat"].forEach(t => document.getElementById(`tab-${t}`).classList.add("hidden"));
+      document.getElementById(`tab-${tab}`).classList.remove("hidden");
+      document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const titles = { home: "Resumen", debts: "Pagos Fijos", chat: "Asistente Financiero" };
+      document.getElementById("view-title").textContent = titles[tab];
+    };
+
+    // Assistant
+    function addMsg(text, sender = "bot") {
+      const box = document.getElementById("chat-messages");
+      const div = document.createElement("div");
+      div.className = `msg ${sender}`;
+      div.innerHTML = text;
+      box.appendChild(div);
+    }
+
+    function initChat() {
+      document.getElementById("chat-messages").innerHTML = "";
+      addMsg("¡Hola! Soy tu asistente financiero. Tengo cargadas tus reglas para proteger el pago de tu moto y hacer crecer tu colchón en Revolut al 13%. Elige una consulta rápida o pregúntame si puedes hacer un gasto.");
+    }
+
+    window.askAssistant = (topic) => {
+      const colchon = userData.pockets.find(p => p.id === "colchon").balance;
+      const libres = userData.pockets.find(p => p.id === "libres").balance;
+      const dailyYield = (colchon * 0.13) / 365;
+
+      if (topic === "reparto") {
+        addMsg("¿Cómo reparto $2,500 de nómina?", "user");
+        addMsg(`Con tu plan actual (Etapa con Beca):<br>• <b>$900 (36%)</b> → Colchón Revolut 13%<br>• <b>$550 (22%)</b> → Pagos Fijos<br>• <b>$225 (9%)</b> → Gasolina<br>• <b>$825 (33%)</b> → Gastos Libres`);
+      } else if (topic === "colchon") {
+        const pct = Math.round((colchon / 14000) * 100);
+        addMsg("¿Cómo va mi colchón?", "user");
+        addMsg(`Llevas <b>${fmt(colchon)}</b> de tu meta inicial de $14,000 (${pct}%). Esto ya cubre <b>${(colchon/3570).toFixed(1)} mensualidades</b> de tu moto.`);
+      } else if (topic === "gastar") {
+        addMsg("¿Cuánto puedo gastar hoy?", "user");
+        addMsg(`Tienes <b>${fmt(libres)}</b> en Gastos Libres. Para llegar tranquilo al fin de semana, te recomiendo un tope de <b>${fmt(libres / 4)} por día</b>.`);
+      } else if (topic === "rendimiento") {
+        addMsg("Mis rendimientos al 13%", "user");
+        addMsg(`Tu colchón de ${fmt(colchon)} al 13% anual te genera aprox. <b>${fmt(dailyYield)} diarios</b> (${fmt(dailyYield * 30)}/mes). Entre más rápido subas a $14,000, generarás ~$151 mensuales solo de intereses.`);
+      }
+    };
+
+    window.askCustomSpend = () => {
+      const val = parseFloat(document.getElementById("chat-amount-input").value);
+      if (!val || val <= 0) return;
+      const libres = userData.pockets.find(p => p.id === "libres").balance;
+      addMsg(`¿Puedo gastar ${fmt(val)} hoy?`, "user");
+      if (val <= libres) {
+        addMsg(`✅ <b>Sí puedes.</b> Te quedarían <b>${fmt(libres - val)}</b> en Gastos Libres sin tocar tu gasolina ni tu colchón de la moto.`);
+      } else {
+        addMsg(`🛑 <b>Te recomiendo no hacerlo.</b> Solo tienes ${fmt(libres)} en Gastos Libres; te faltarían ${fmt(val - libres)} y pondrías en riesgo tus apartados.`);
+      }
+      document.getElementById("chat-amount-input").value = "";
+    };
+  </script>
+</body>
+</html>
