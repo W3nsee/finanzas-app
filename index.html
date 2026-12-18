@@ -81,6 +81,29 @@
     .auth-box h1 { font-size: 26px; margin-bottom: 6px; }
     .auth-box p { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
 
+    /* Password wrapper */
+    .pass-wrap {
+      position: relative;
+      margin-bottom: 12px;
+    }
+    .pass-wrap input {
+      margin-bottom: 0;
+      padding-right: 48px;
+    }
+    .toggle-pass {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 6px;
+      line-height: 1;
+    }
+
     /* Inputs & Buttons */
     input, select {
       width: 100%;
@@ -243,7 +266,10 @@
       <h1>Finanzas Pro</h1>
       <p>Tu asistente financiero estilo Revolut en la nube</p>
       <input type="email" id="auth-email" placeholder="Correo electrónico" />
-      <input type="password" id="auth-pass" placeholder="Contraseña (mín. 6 caracteres)" />
+      <div class="pass-wrap">
+        <input type="password" id="auth-pass" placeholder="Contraseña (mín. 6 caracteres)" />
+        <button type="button" class="toggle-pass" id="btn-toggle-pass" aria-label="Mostrar u ocultar contraseña">👁️</button>
+      </div>
       <button class="btn btn-primary" id="btn-login" style="margin-bottom:10px;">Iniciar Sesión</button>
       <button class="btn btn-secondary" id="btn-register">Crear Cuenta Nueva</button>
     </div>
@@ -370,6 +396,15 @@
       ]
     };
 
+    // Toggle mostrar/ocultar contraseña
+    const passInput = document.getElementById("auth-pass");
+    const togglePassBtn = document.getElementById("btn-toggle-pass");
+    togglePassBtn.onclick = () => {
+      const isHidden = passInput.type === "password";
+      passInput.type = isHidden ? "text" : "password";
+      togglePassBtn.textContent = isHidden ? "🙈" : "👁️";
+    };
+
     // Toast helper (sin popups nativos)
     window.showToast = (msg, type = "success") => {
       const box = document.getElementById("toast-container");
@@ -391,13 +426,13 @@
     // Auth Listeners
     document.getElementById("btn-login").onclick = async () => {
       try {
-        await signInWithEmailAndPassword(auth, document.getElementById("auth-email").value, document.getElementById("auth-pass").value);
+        await signInWithEmailAndPassword(auth, document.getElementById("auth-email").value, passInput.value);
       } catch (e) { showToast("Error al iniciar sesión: revisa correo y contraseña", "error"); }
     };
 
     document.getElementById("btn-register").onclick = async () => {
       try {
-        await createUserWithEmailAndPassword(auth, document.getElementById("auth-email").value, document.getElementById("auth-pass").value);
+        await createUserWithEmailAndPassword(auth, document.getElementById("auth-email").value, passInput.value);
         showToast("Cuenta creada con tus apartados iniciales");
       } catch (e) { showToast("No se pudo crear la cuenta (mín. 6 caracteres)", "error"); }
     };
@@ -557,7 +592,6 @@
       const getP = (id) => userData.pockets.find(p => p.id === id);
 
       if (kind === "nomina") {
-        // Etapa actual (Con Beca): 22% Fijos, 9% Gasolina, 36% Colchón, 33% Libres
         getP("fijos").balance += amount * 0.22;
         getP("gasolina").balance += amount * 0.09;
         getP("colchon").balance += amount * 0.36;
