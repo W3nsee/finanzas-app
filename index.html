@@ -102,6 +102,8 @@
       outline: none;
     }
     input:focus, select:focus { border-color: var(--accent); }
+    label.field-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+
     .btn {
       width: 100%;
       padding: 14px;
@@ -118,6 +120,23 @@
     .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn-green { background: var(--green); color: #000; }
     .btn-red { background: rgba(255,69,58,0.16); color: var(--red); }
+
+    .icon-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 6px 9px;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .icon-btn.danger-confirm {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+      font-weight: 700;
+    }
 
     /* Header & Balance */
     .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
@@ -163,7 +182,8 @@
     .action-btn span { display: block; font-size: 20px; margin-bottom: 4px; }
 
     /* Cards & Lists */
-    .section-title { font-size: 14px; color: var(--muted); font-weight: 600; margin: 18px 0 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 10px; }
+    .section-title { font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -277,7 +297,7 @@
     <div class="top-bar">
       <h2 id="view-title">Resumen</h2>
       <div class="top-actions">
-        <button class="badge" onclick="openModal('settings')">⚙️ IA</button>
+        <button class="badge" onclick="openModal('settings')">⚙️ Ajustes</button>
         <button class="badge" id="btn-logout">Salir</button>
       </div>
     </div>
@@ -305,10 +325,15 @@
         <button class="action-btn" onclick="openModal('transfer')"><span>🔄</span>Mover</button>
       </div>
 
-      <div class="section-title">Tus Apartados (Cajas)</div>
+      <div class="section-header">
+        <div class="section-title">Tus Apartados (Cajas)</div>
+        <button class="badge" onclick="openPocketModal()">+ Nuevo</button>
+      </div>
       <div id="pockets-list"></div>
 
-      <div class="section-title">Últimos Movimientos</div>
+      <div class="section-header">
+        <div class="section-title">Últimos Movimientos</div>
+      </div>
       <div id="recent-tx"></div>
     </div>
 
@@ -320,10 +345,13 @@
             <div class="pocket-sub">Compromiso mensual total</div>
             <div style="font-size:22px; font-weight:800; margin-top:4px;" id="debts-total">$0.00</div>
           </div>
-          <div class="badge" id="stage-badge">Etapa: Con Beca</div>
+          <button class="badge" id="stage-badge" onclick="openModal('settings')">Etapa: Con Beca</button>
         </div>
       </div>
-      <div class="section-title">Calendario de Deudas</div>
+      <div class="section-header">
+        <div class="section-title">Calendario de Deudas</div>
+        <button class="badge" onclick="openDebtModal()">+ Nueva</button>
+      </div>
       <div id="debts-list"></div>
     </div>
 
@@ -331,10 +359,10 @@
     <div id="tab-chat" class="hidden">
       <div class="ai-status">
         <span id="ai-status-text">🔴 Gemini IA no configurada</span>
-        <button class="badge" onclick="openModal('settings')">Configurar llave</button>
+        <button class="badge" onclick="openModal('settings')">Configurar</button>
       </div>
       <div class="chip-row">
-        <button class="chip" onclick="sendChatPrompt('¿Cómo debo repartir mi próxima nómina de $2,500?')">📊 Reparto nómina</button>
+        <button class="chip" onclick="sendChatPrompt('¿Cómo debo repartir mi próxima nómina de $2,500 según mi etapa actual?')">📊 Reparto nómina</button>
         <button class="chip" onclick="sendChatPrompt('Analiza cómo va mi colchón para la moto y cuánto me falta')">🛡️ Mi colchón</button>
         <button class="chip" onclick="sendChatPrompt('¿Cuánto puedo gastar hoy sin desajustarme?')">🤔 Tope de hoy</button>
         <button class="chip" onclick="sendChatPrompt('¿Qué estrategia me recomiendas para mis rendimientos al 13%?')">📈 Rendimientos</button>
@@ -394,9 +422,29 @@
     let currentUser = null;
     let userData = null;
     let chatHistory = [];
+    let pendingDeleteId = null;
+
+    const STAGES = {
+      con_beca: {
+        label: "Etapa 1: Con Beca (Dic–Feb)",
+        short: "Con Beca",
+        splits: { fijos: 0.22, gasolina: 0.09, colchon: 0.36, libres: 0.33 }
+      },
+      marzo: {
+        label: "Etapa 2: Marzo (Sin Beca, con Tel.)",
+        short: "Marzo (Sin Beca)",
+        splits: { fijos: 0.57, gasolina: 0.09, colchon: 0.10, libres: 0.24 }
+      },
+      abril: {
+        label: "Etapa 3: Abril+ (Sin Teléfono)",
+        short: "Abril+ (Sin Tel.)",
+        splits: { fijos: 0.46, gasolina: 0.09, colchon: 0.17, libres: 0.28 }
+      }
+    };
 
     const DEFAULT_DATA = {
       geminiApiKey: "",
+      stage: "con_beca",
       pockets: [
         { id: "colchon", name: "Emergencias / Colchón", bank: "Revolut", balance: 1300.00, apy: 13, goal: 14000 },
         { id: "gasolina", name: "Gasolina", bank: "Revolut", balance: 300.00, apy: 0, goal: 900 },
@@ -411,7 +459,7 @@
         { id: "ropa", name: "Ropa", amount: 414, dueDay: 19, monthsLeft: 7, note: "Pago fijo mensual" }
       ],
       transactions: [
-        { id: Date.now(), type: "income", amount: 1920.81, desc: "Saldo inicial Revolut", pocket: "colchon", date: new Date().toLocaleDateString('es-MX') }
+        { id: Date.now(), type: "income", amount: 1920.81, desc: "Saldo inicial Revolut", date: new Date().toLocaleDateString('es-MX') }
       ]
     };
 
@@ -479,6 +527,7 @@
           if (snap.exists()) {
             userData = snap.data();
             if (userData.geminiApiKey === undefined) userData.geminiApiKey = "";
+            if (!userData.stage || !STAGES[userData.stage]) userData.stage = "con_beca";
           } else {
             userData = JSON.parse(JSON.stringify(DEFAULT_DATA));
             await setDoc(ref, userData);
@@ -500,24 +549,24 @@
     });
 
     function renderAll() {
-      const total = userData.pockets.reduce((s, p) => s + p.balance, 0);
-      const yearlyYield = userData.pockets.reduce((s, p) => s + (p.balance * (p.apy / 100)), 0);
+      const total = userData.pockets.reduce((s, p) => s + Number(p.balance || 0), 0);
+      const yearlyYield = userData.pockets.reduce((s, p) => s + (Number(p.balance || 0) * (Number(p.apy || 0) / 100)), 0);
       const free = userData.pockets.find(p => p.id === "libres")?.balance || 0;
+      const stageObj = STAGES[userData.stage] || STAGES.con_beca;
 
       document.getElementById("total-balance").textContent = fmt(total);
       document.getElementById("est-yield").textContent = `+${fmt(yearlyYield)}/año`;
       document.getElementById("free-balance").textContent = fmt(free);
+      document.getElementById("stage-badge").textContent = `Etapa: ${stageObj.short}`;
 
-      // Estado de IA
       const aiStatus = document.getElementById("ai-status-text");
-      if (userData.geminiApiKey && userData.geminiApiKey.trim().length > 10) {
-        aiStatus.textContent = "🟢 Gemini IA conectada";
-      } else {
-        aiStatus.textContent = "🔴 Gemini IA no configurada";
-      }
+      aiStatus.textContent = (userData.geminiApiKey && userData.geminiApiKey.trim().length > 10)
+        ? `🟢 Gemini IA • ${stageObj.short}`
+        : "🔴 Gemini IA no configurada";
 
+      // Pockets
       document.getElementById("pockets-list").innerHTML = userData.pockets.map(p => {
-        const pct = Math.min(100, Math.round((p.balance / (p.goal || 1)) * 100));
+        const pct = Math.min(100, Math.max(0, Math.round((p.balance / (p.goal || 1)) * 100)));
         return `
           <div class="card">
             <div class="row">
@@ -525,72 +574,218 @@
                 <div class="pocket-name">${p.name}</div>
                 <div class="pocket-sub">${p.bank} ${p.apy > 0 ? `• <span class="apy-tag">${p.apy}% anual</span>` : ''}</div>
               </div>
-              <div class="pocket-amt">${fmt(p.balance)}</div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <div class="pocket-amt">${fmt(p.balance)}</div>
+                <button class="icon-btn" onclick="openPocketModal('${p.id}')" title="Editar apartado">✏️</button>
+              </div>
             </div>
             <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
           </div>`;
       }).join("");
 
-      document.getElementById("recent-tx").innerHTML = userData.transactions.slice(0, 8).map(t => `
+      // Recent TX
+      document.getElementById("recent-tx").innerHTML = userData.transactions.slice(0, 15).map(t => {
+        const isConfirm = pendingDeleteId === t.id;
+        return `
         <div class="card">
           <div class="row">
-            <div>
-              <div class="pocket-name">${t.desc}</div>
+            <div style="min-width:0; flex:1;">
+              <div class="pocket-name" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${t.desc}</div>
               <div class="pocket-sub">${t.date}</div>
             </div>
-            <div class="pocket-amt" style="color:${t.type==='income'?'var(--green)':t.type==='expense'?'var(--red)':'var(--text)'}">
-              ${t.type==='income'?'+':t.type==='expense'?'-':''}${fmt(t.amount)}
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div class="pocket-amt" style="color:${t.type==='income'?'var(--green)':t.type==='expense'?'var(--red)':'var(--text)'}">
+                ${t.type==='income'?'+':t.type==='expense'?'-':''}${fmt(t.amount)}
+              </div>
+              <button class="icon-btn ${isConfirm ? 'danger-confirm' : ''}" onclick="deleteTransaction(${t.id})">
+                ${isConfirm ? '¿Borrar?' : '🗑️'}
+              </button>
             </div>
           </div>
-        </div>`).join("");
+        </div>`;
+      }).join("");
 
-      const debtsTotal = userData.debts.filter(d => d.monthsLeft > 0).reduce((s, d) => s + d.amount, 0);
+      // Debts
+      const debtsTotal = userData.debts.filter(d => d.monthsLeft > 0).reduce((s, d) => s + Number(d.amount || 0), 0);
       document.getElementById("debts-total").textContent = fmt(debtsTotal);
       document.getElementById("debts-list").innerHTML = userData.debts.map(d => `
         <div class="card">
           <div class="row">
             <div>
               <div class="pocket-name">${d.name}</div>
-              <div class="pocket-sub">Día límite: ${d.dueDay} • Faltan ${d.monthsLeft} meses • ${d.note}</div>
+              <div class="pocket-sub">Día límite: ${d.dueDay} • Faltan ${d.monthsLeft} meses • ${d.note || ''}</div>
             </div>
-            <div class="pocket-amt">${fmt(d.amount)}</div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div class="pocket-amt">${fmt(d.amount)}</div>
+              <button class="icon-btn" onclick="openDebtModal('${d.id}')" title="Editar deuda">✏️</button>
+            </div>
           </div>
           ${d.monthsLeft > 0 ? `<button class="btn btn-secondary" style="margin-top:12px; padding:10px;" onclick="payDebt('${d.id}')">Registrar pago de este mes</button>` : `<div class="apy-tag" style="margin-top:8px;">✅ Liquidado</div>`}
         </div>`).join("");
     }
+
+    // --- CRUD APARTADOS ---
+    window.openPocketModal = (id = null) => {
+      const p = id ? userData.pockets.find(x => x.id === id) : null;
+      const isCore = ["colchon", "gasolina", "libres", "fijos"].includes(id);
+      const m = document.getElementById("modal-content");
+      m.innerHTML = `
+        <div class="modal-header"><h3>${p ? 'Editar Apartado' : 'Nuevo Apartado'}</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
+        <label class="field-label">Nombre del apartado</label>
+        <input type="text" id="pk-name" value="${p ? p.name : ''}" placeholder="Ej. Nu Cajita, Ahorro Viaje" />
+        <label class="field-label">Banco o lugar</label>
+        <input type="text" id="pk-bank" value="${p ? p.bank : 'Revolut'}" placeholder="Ej. Revolut, Efectivo, Cetes" />
+        <label class="field-label">Saldo actual ($)</label>
+        <input type="number" id="pk-balance" step="0.01" value="${p ? p.balance : 0}" />
+        <label class="field-label">Rendimiento anual (%)</label>
+        <input type="number" id="pk-apy" step="0.1" value="${p ? p.apy : 0}" placeholder="Ej. 13" />
+        <label class="field-label">Meta ($)</label>
+        <input type="number" id="pk-goal" step="0.01" value="${p ? p.goal : 5000}" />
+        <button class="btn btn-primary" onclick="savePocket('${id || ''}')">Guardar Apartado</button>
+        ${p && !isCore ? `<button class="btn btn-red" style="margin-top:10px;" onclick="deletePocket('${p.id}')">Eliminar Apartado</button>` : ''}
+        ${p && isCore ? `<p class="pocket-sub" style="text-align:center; margin-top:10px;">Este es un apartado base del reparto automático (puedes editarlo, pero no borrarlo).</p>` : ''}
+      `;
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    };
+
+    window.savePocket = async (id) => {
+      const name = document.getElementById("pk-name").value.trim();
+      const bank = document.getElementById("pk-bank").value.trim() || "General";
+      const balance = parseFloat(document.getElementById("pk-balance").value) || 0;
+      const apy = parseFloat(document.getElementById("pk-apy").value) || 0;
+      const goal = parseFloat(document.getElementById("pk-goal").value) || 1000;
+      if (!name) return showToast("Ponle un nombre al apartado", "warning");
+
+      if (id) {
+        const p = userData.pockets.find(x => x.id === id);
+        if (p) Object.assign(p, { name, bank, balance, apy, goal });
+        showToast("Apartado actualizado");
+      } else {
+        userData.pockets.push({ id: "pk_" + Date.now(), name, bank, balance, apy, goal });
+        showToast("Apartado creado");
+      }
+      await saveData();
+      closeModal();
+    };
+
+    window.deletePocket = async (id) => {
+      userData.pockets = userData.pockets.filter(p => p.id !== id);
+      await saveData();
+      showToast("Apartado eliminado");
+      closeModal();
+    };
+
+    // --- CRUD DEUDAS ---
+    window.openDebtModal = (id = null) => {
+      const d = id ? userData.debts.find(x => x.id === id) : null;
+      const m = document.getElementById("modal-content");
+      m.innerHTML = `
+        <div class="modal-header"><h3>${d ? 'Editar Pago Fijo' : 'Nuevo Pago Fijo'}</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
+        <label class="field-label">Concepto</label>
+        <input type="text" id="db-name" value="${d ? d.name : ''}" placeholder="Ej. Internet, Gimnasio" />
+        <label class="field-label">Monto mensual ($)</label>
+        <input type="number" id="db-amount" step="0.01" value="${d ? d.amount : ''}" />
+        <label class="field-label">Día límite de pago (1–31)</label>
+        <input type="number" id="db-day" min="1" max="31" value="${d ? d.dueDay : 15}" />
+        <label class="field-label">Meses restantes</label>
+        <input type="number" id="db-months" min="0" value="${d ? d.monthsLeft : 12}" />
+        <label class="field-label">Nota</label>
+        <input type="text" id="db-note" value="${d ? (d.note || '') : ''}" placeholder="Opcional" />
+        <button class="btn btn-primary" onclick="saveDebt('${id || ''}')">Guardar Pago Fijo</button>
+        ${d ? `<button class="btn btn-red" style="margin-top:10px;" onclick="deleteDebt('${d.id}')">Eliminar Pago Fijo</button>` : ''}
+      `;
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    };
+
+    window.saveDebt = async (id) => {
+      const name = document.getElementById("db-name").value.trim();
+      const amount = parseFloat(document.getElementById("db-amount").value) || 0;
+      const dueDay = parseInt(document.getElementById("db-day").value) || 1;
+      const monthsLeft = parseInt(document.getElementById("db-months").value) || 0;
+      const note = document.getElementById("db-note").value.trim();
+      if (!name || amount <= 0) return showToast("Completa el nombre y el monto", "warning");
+
+      if (id) {
+        const d = userData.debts.find(x => x.id === id);
+        if (d) Object.assign(d, { name, amount, dueDay, monthsLeft, note });
+        showToast("Pago fijo actualizado");
+      } else {
+        userData.debts.push({ id: "db_" + Date.now(), name, amount, dueDay, monthsLeft, note });
+        showToast("Pago fijo agregado");
+      }
+      await saveData();
+      closeModal();
+    };
+
+    window.deleteDebt = async (id) => {
+      userData.debts = userData.debts.filter(d => d.id !== id);
+      await saveData();
+      showToast("Pago fijo eliminado");
+      closeModal();
+    };
 
     window.payDebt = async (id) => {
       const debt = userData.debts.find(d => d.id === id);
       const fijos = userData.pockets.find(p => p.id === "fijos");
       if (!debt || debt.monthsLeft <= 0) return;
       debt.monthsLeft -= 1;
-      if (fijos.balance >= debt.amount) fijos.balance -= debt.amount;
+      const changes = [];
+      if (fijos && fijos.balance >= debt.amount) {
+        fijos.balance -= debt.amount;
+        changes.push({ pocketId: "fijos", delta: -debt.amount });
+      }
       userData.transactions.unshift({
         id: Date.now(), type: "expense", amount: debt.amount,
-        desc: `Pago mensual: ${debt.name}`, pocket: "fijos",
+        desc: `Pago mensual: ${debt.name}`, changes,
         date: new Date().toLocaleDateString('es-MX')
       });
       await saveData();
       showToast(`Pago de ${debt.name} registrado. Faltan ${debt.monthsLeft} meses.`);
     };
 
+    // --- ELIMINAR Y REVERTIR MOVIMIENTO ---
+    window.deleteTransaction = async (id) => {
+      if (pendingDeleteId !== id) {
+        pendingDeleteId = id;
+        renderAll();
+        setTimeout(() => { if (pendingDeleteId === id) { pendingDeleteId = null; renderAll(); } }, 3500);
+        return;
+      }
+      const tx = userData.transactions.find(t => t.id === id);
+      if (tx && Array.isArray(tx.changes)) {
+        tx.changes.forEach(ch => {
+          const p = userData.pockets.find(x => x.id === ch.pocketId);
+          if (p) p.balance -= ch.delta;
+        });
+      }
+      userData.transactions = userData.transactions.filter(t => t.id !== id);
+      pendingDeleteId = null;
+      await saveData();
+      showToast(tx?.changes?.length ? "Movimiento borrado y saldos revertidos" : "Movimiento borrado del historial");
+    };
+
+    // --- MODALES PRINCIPALES ---
     window.openModal = (type) => {
       const m = document.getElementById("modal-content");
       const pocketOpts = userData.pockets.map(p => `<option value="${p.id}">${p.name} (${fmt(p.balance)})</option>`).join("");
 
       if (type === "settings") {
+        const stageOpts = Object.entries(STAGES).map(([k, v]) =>
+          `<option value="${k}" ${userData.stage === k ? 'selected' : ''}>${v.label}</option>`
+        ).join("");
         m.innerHTML = `
-          <div class="modal-header"><h3>Ajustes de Gemini IA</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
-          <p class="pocket-sub" style="margin-bottom:12px; line-height:1.4;">
-            Pega aquí tu API Key gratuita de Google AI Studio. Se guarda de forma privada en tu cuenta de Firebase (nunca en GitHub).
-          </p>
+          <div class="modal-header"><h3>Ajustes y Etapa Financiera</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
+          <label class="field-label">Etapa actual (define el reparto automático de nómina)</label>
+          <select id="stage-select">${stageOpts}</select>
+          <label class="field-label">API Key de Gemini IA (guardada en privado en Firebase)</label>
           <input type="password" id="gemini-key-input" value="${userData.geminiApiKey || ''}" placeholder="AIzaSy..." />
-          <button class="btn btn-primary" onclick="saveApiKey()">Guardar Llave de IA</button>`;
+          <button class="btn btn-primary" onclick="saveSettings()">Guardar Ajustes</button>`;
       } else if (type === "income") {
+        const st = STAGES[userData.stage] || STAGES.con_beca;
         m.innerHTML = `
           <div class="modal-header"><h3>Registrar Ingreso</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
           <select id="inc-kind" onchange="prefillIncome()">
-            <option value="nomina">Nómina Semanal (Reparto automático)</option>
+            <option value="nomina">Nómina Semanal (${st.short})</option>
             <option value="propina">Propinas (Regla 70/30)</option>
             <option value="beca">Sobrante Beca JCF ($1,130)</option>
             <option value="otro">Otro ingreso (Elegir apartado)</option>
@@ -609,8 +804,8 @@
       } else {
         m.innerHTML = `
           <div class="modal-header"><h3>Mover entre Apartados</h3><button class="close-btn" onclick="closeModal()">✕</button></div>
-          <label class="pocket-sub">Desde:</label><select id="tr-from">${pocketOpts}</select>
-          <label class="pocket-sub">Hacia:</label><select id="tr-to">${pocketOpts}</select>
+          <label class="field-label">Desde:</label><select id="tr-from">${pocketOpts}</select>
+          <label class="field-label">Hacia:</label><select id="tr-to">${pocketOpts}</select>
           <input type="number" id="tr-amount" step="0.01" placeholder="Monto a mover" />
           <button class="btn btn-primary" onclick="submitTransfer()">Confirmar Movimiento</button>`;
       }
@@ -619,10 +814,11 @@
 
     window.closeModal = () => document.getElementById("modal-backdrop").classList.add("hidden");
 
-    window.saveApiKey = async () => {
+    window.saveSettings = async () => {
+      userData.stage = document.getElementById("stage-select").value;
       userData.geminiApiKey = document.getElementById("gemini-key-input").value.trim();
       await saveData();
-      showToast("Llave de Gemini guardada en tu cuenta");
+      showToast(`Ajustes guardados (${STAGES[userData.stage].short})`);
       closeModal();
     };
 
@@ -645,27 +841,33 @@
       if (!amount || amount <= 0) return showToast("Ingresa un monto válido", "warning");
 
       const getP = (id) => userData.pockets.find(p => p.id === id);
+      const changes = [];
+      const addDelta = (id, val) => {
+        const p = getP(id);
+        if (p) { p.balance += val; changes.push({ pocketId: id, delta: val }); }
+      };
 
       if (kind === "nomina") {
-        getP("fijos").balance += amount * 0.22;
-        getP("gasolina").balance += amount * 0.09;
-        getP("colchon").balance += amount * 0.36;
-        getP("libres").balance += amount * 0.33;
-        showToast(`Nómina repartida: ${fmt(amount*0.36)} al Colchón y ${fmt(amount*0.22)} a Pagos Fijos`);
+        const sp = (STAGES[userData.stage] || STAGES.con_beca).splits;
+        addDelta("fijos", amount * sp.fijos);
+        addDelta("gasolina", amount * sp.gasolina);
+        addDelta("colchon", amount * sp.colchon);
+        addDelta("libres", amount * sp.libres);
+        showToast(`Nómina repartida: ${fmt(amount * sp.colchon)} al Colchón y ${fmt(amount * sp.fijos)} a Pagos Fijos`);
       } else if (kind === "propina") {
-        getP("colchon").balance += amount * 0.70;
-        getP("libres").balance += amount * 0.30;
-        showToast(`Propina 70/30: ${fmt(amount*0.70)} al Colchón y ${fmt(amount*0.30)} a Libres`);
+        addDelta("colchon", amount * 0.70);
+        addDelta("libres", amount * 0.30);
+        showToast(`Propina 70/30: ${fmt(amount * 0.70)} al Colchón y ${fmt(amount * 0.30)} a Libres`);
       } else if (kind === "beca") {
-        getP("colchon").balance += amount;
+        addDelta("colchon", amount);
         showToast(`${fmt(amount)} sumados directo a tu Colchón al 13%`);
       } else {
         const pid = document.getElementById("inc-pocket").value;
-        getP(pid).balance += amount;
+        addDelta(pid, amount);
         showToast("Ingreso registrado correctamente");
       }
 
-      userData.transactions.unshift({ id: Date.now(), type: "income", amount, desc, date: new Date().toLocaleDateString('es-MX') });
+      userData.transactions.unshift({ id: Date.now(), type: "income", amount, desc, changes, date: new Date().toLocaleDateString('es-MX') });
       await saveData();
       closeModal();
     };
@@ -681,7 +883,12 @@
       if (amount > pocket.balance) showToast("Aviso: superaste el límite de este apartado", "warning");
 
       pocket.balance -= amount;
-      userData.transactions.unshift({ id: Date.now(), type: "expense", amount, desc: `${desc} (${pocket.name})`, date: new Date().toLocaleDateString('es-MX') });
+      userData.transactions.unshift({
+        id: Date.now(), type: "expense", amount,
+        desc: `${desc} (${pocket.name})`,
+        changes: [{ pocketId: pid, delta: -amount }],
+        date: new Date().toLocaleDateString('es-MX')
+      });
       await saveData();
       closeModal();
     };
@@ -696,7 +903,12 @@
       const pTo = userData.pockets.find(p => p.id === to);
       pFrom.balance -= amount;
       pTo.balance += amount;
-      userData.transactions.unshift({ id: Date.now(), type: "transfer", amount, desc: `De ${pFrom.name} a ${pTo.name}`, date: new Date().toLocaleDateString('es-MX') });
+      userData.transactions.unshift({
+        id: Date.now(), type: "transfer", amount,
+        desc: `De ${pFrom.name} a ${pTo.name}`,
+        changes: [{ pocketId: from, delta: -amount }, { pocketId: to, delta: amount }],
+        date: new Date().toLocaleDateString('es-MX')
+      });
       await saveData();
       showToast("Movimiento realizado");
       closeModal();
@@ -732,15 +944,20 @@
     function initChat() {
       chatHistory = [];
       document.getElementById("chat-messages").innerHTML = "";
-      addMsg("¡Hola! Soy tu asesor financiero con <b>Gemini IA</b>. Conozco tus apartados, tu meta de colchón en Revolut al 13% y tus fechas de pago. Pregúntame lo que quieras.");
+      addMsg("¡Hola! Soy tu asesor financiero con <b>Gemini IA</b>. Conozco tus apartados, tu etapa actual, tu colchón en Revolut al 13% y tus fechas de pago. Pregúntame lo que quieras.");
     }
 
     function buildSystemPrompt() {
+      const st = STAGES[userData.stage] || STAGES.con_beca;
+      const sp = st.splits;
       const pocketsStr = userData.pockets.map(p => `- ${p.name} (${p.bank}): ${fmt(p.balance)} (Meta: ${fmt(p.goal)}, Rendimiento: ${p.apy}% anual)`).join("\n");
-      const debtsStr = userData.debts.map(d => `- ${d.name}: ${fmt(d.amount)}/mes, día límite ${d.dueDay}, faltan ${d.monthsLeft} meses (${d.note})`).join("\n");
+      const debtsStr = userData.debts.map(d => `- ${d.name}: ${fmt(d.amount)}/mes, día límite ${d.dueDay}, faltan ${d.monthsLeft} meses (${d.note || ''})`).join("\n");
       const txStr = userData.transactions.slice(0, 6).map(t => `- ${t.date}: ${t.desc} (${t.type} ${fmt(t.amount)})`).join("\n");
 
       return `Eres un asesor financiero personal directo, práctico y amigable en México (moneda MXN).
+ETAPA FINANCIERA ACTIVA: ${st.label}
+Porcentajes de reparto de nómina en esta etapa: Pagos Fijos ${Math.round(sp.fijos*100)}%, Gasolina ${Math.round(sp.gasolina*100)}%, Colchón ${Math.round(sp.colchon*100)}%, Gastos Libres ${Math.round(sp.libres*100)}%.
+
 DATOS REALES DEL USUARIO HOY:
 Apartados actuales:
 ${pocketsStr}
@@ -753,7 +970,7 @@ ${txStr}
 
 REGLAS DEL USUARIO:
 - Nómina semanal variable (~$2,500; puede ser $2,333.33 o $2,666.66) pagada sábado o domingo.
-- Prioridad #1: construir y mantener un colchón permanente en Revolut (13% anual) para asegurar el pago puntual de la moto ($3,570/mes) cuando termine la beca JCF en febrero.
+- Prioridad #1: mantener un colchón permanente en Revolut (13% anual) para asegurar el pago puntual de la moto ($3,570/mes) cuando termine la beca JCF en febrero.
 - Gasolina: ~$300 cada 10 días.
 - Propinas: regla 70% al colchón / 30% a gastos libres.
 - Responde de forma concisa, clara, con cifras exactas basadas en los datos de arriba y consejos accionables.`;
@@ -766,7 +983,7 @@ REGLAS DEL USUARIO:
       if (!text) return;
 
       if (!userData.geminiApiKey || userData.geminiApiKey.trim().length < 10) {
-        showToast("Primero pega tu API Key de Gemini en ⚙️ IA", "warning");
+        showToast("Primero pega tu API Key de Gemini en ⚙️ Ajustes", "warning");
         openModal("settings");
         return;
       }
