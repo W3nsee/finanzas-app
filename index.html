@@ -128,6 +128,7 @@
       transition: opacity 0.15s;
     }
     .btn:active { opacity: 0.75; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-primary { background: var(--accent); color: #fff; }
     .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn-green { background: var(--green); color: #000; }
@@ -360,15 +361,29 @@
     import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // 👇 PEGA AQUÍ TU FIREBASE CONFIG (reemplaza todo este objeto)
-    const firebaseConfig = {
-        apiKey: "AIzaSyCyTLIPGHr089D2gDQjVu3nQpMqilcBjjo",
-        authDomain: "finanzas-app-1a636.firebaseapp.com",
-        projectId: "finanzas-app-1a636",
-        storageBucket: "finanzas-app-1a636.firebasestorage.app",
-        messagingSenderId: "416684598908",
-        appId: "1:416684598908:web:2f851eeef2dce11c2b0bf9"
+    // Toast helper (sin popups nativos)
+    window.showToast = (msg, type = "success") => {
+      const box = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4500);
     };
+
+    // 👇 PEGA AQUÍ SOLO LOS VALORES DE TU FIREBASE CONFIG
+    const firebaseConfig = {
+       apiKey: "AIzaSyCyTLIPGHr089D2gDQjVu3nQpMqilcBjjo",
+  authDomain: "finanzas-app-1a636.firebaseapp.com",
+  projectId: "finanzas-app-1a636",
+  storageBucket: "finanzas-app-1a636.firebasestorage.app",
+  messagingSenderId: "416684598908",
+  appId: "1:416684598908:web:2f851eeef2dce11c2b0bf9"
+    };
+
+    if (firebaseConfig.apiKey === "TU_API_KEY") {
+      showToast("Falta pegar tu firebaseConfig en el archivo index.html", "error");
+    }
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -397,44 +412,62 @@
     };
 
     // Toggle mostrar/ocultar contraseña
+    const emailInput = document.getElementById("auth-email");
     const passInput = document.getElementById("auth-pass");
     const togglePassBtn = document.getElementById("btn-toggle-pass");
+    const btnLogin = document.getElementById("btn-login");
+    const btnRegister = document.getElementById("btn-register");
+
     togglePassBtn.onclick = () => {
       const isHidden = passInput.type === "password";
       passInput.type = isHidden ? "text" : "password";
       togglePassBtn.textContent = isHidden ? "🙈" : "👁️";
     };
 
-    // Toast helper (sin popups nativos)
-    window.showToast = (msg, type = "success") => {
-      const box = document.getElementById("toast-container");
-      const el = document.createElement("div");
-      el.className = `toast ${type}`;
-      el.textContent = msg;
-      box.appendChild(el);
-      setTimeout(() => el.remove(), 3500);
-    };
-
     const fmt = (n) => "$" + Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     async function saveData() {
       if (!currentUser) return;
-      await setDoc(doc(db, "users", currentUser.uid), userData);
-      renderAll();
+      try {
+        await setDoc(doc(db, "users", currentUser.uid), userData);
+        renderAll();
+      } catch (e) {
+        showToast(`Error al guardar en Firestore: ${e.code || e.message}`, "error");
+      }
     }
 
-    // Auth Listeners
-    document.getElementById("btn-login").onclick = async () => {
+    // Auth Listeners con feedback claro
+    btnLogin.onclick = async () => {
+      const email = emailInput.value.trim();
+      const pass = passInput.value;
+      if (!email || !pass) return showToast("Escribe tu correo y contraseña", "warning");
+      btnLogin.disabled = true;
+      btnLogin.textContent = "Entrando...";
       try {
-        await signInWithEmailAndPassword(auth, document.getElementById("auth-email").value, passInput.value);
-      } catch (e) { showToast("Error al iniciar sesión: revisa correo y contraseña", "error"); }
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (e) {
+        showToast(`Error al entrar: ${e.code || e.message}`, "error");
+      } finally {
+        btnLogin.disabled = false;
+        btnLogin.textContent = "Iniciar Sesión";
+      }
     };
 
-    document.getElementById("btn-register").onclick = async () => {
+    btnRegister.onclick = async () => {
+      const email = emailInput.value.trim();
+      const pass = passInput.value;
+      if (!email || pass.length < 6) return showToast("Usa un correo válido y contraseña de mín. 6 caracteres", "warning");
+      btnRegister.disabled = true;
+      btnRegister.textContent = "Creando cuenta...";
       try {
-        await createUserWithEmailAndPassword(auth, document.getElementById("auth-email").value, passInput.value);
-        showToast("Cuenta creada con tus apartados iniciales");
-      } catch (e) { showToast("No se pudo crear la cuenta (mín. 6 caracteres)", "error"); }
+        await createUserWithEmailAndPassword(auth, email, pass);
+        showToast("Cuenta creada, cargando tus apartados...");
+      } catch (e) {
+        showToast(`Error al crear cuenta: ${e.code || e.message}`, "error");
+      } finally {
+        btnRegister.disabled = false;
+        btnRegister.textContent = "Crear Cuenta Nueva";
+      }
     };
 
     document.getElementById("btn-logout").onclick = () => signOut(auth);
@@ -442,19 +475,23 @@
     onAuthStateChanged(auth, async (user) => {
       if (user) {
         currentUser = user;
-        const ref = doc(db, "users", user.uid);
-        const snap = await getDoc(ref);
-        if (snap.exists()) {
-          userData = snap.data();
-        } else {
-          userData = JSON.parse(JSON.stringify(DEFAULT_DATA));
-          await setDoc(ref, userData);
+        try {
+          const ref = doc(db, "users", user.uid);
+          const snap = await getDoc(ref);
+          if (snap.exists()) {
+            userData = snap.data();
+          } else {
+            userData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+            await setDoc(ref, userData);
+          }
+          document.getElementById("auth-view").classList.add("hidden");
+          document.getElementById("app-view").classList.remove("hidden");
+          document.getElementById("bottom-nav").classList.remove("hidden");
+          renderAll();
+          initChat();
+        } catch (e) {
+          showToast(`Sesión iniciada, pero Firestore falló: ${e.code || e.message}`, "error");
         }
-        document.getElementById("auth-view").classList.add("hidden");
-        document.getElementById("app-view").classList.remove("hidden");
-        document.getElementById("bottom-nav").classList.remove("hidden");
-        renderAll();
-        initChat();
       } else {
         currentUser = null;
         document.getElementById("auth-view").classList.remove("hidden");
@@ -472,7 +509,6 @@
       document.getElementById("est-yield").textContent = `+${fmt(yearlyYield)}/año`;
       document.getElementById("free-balance").textContent = fmt(free);
 
-      // Pockets
       document.getElementById("pockets-list").innerHTML = userData.pockets.map(p => {
         const pct = Math.min(100, Math.round((p.balance / (p.goal || 1)) * 100));
         return `
@@ -488,7 +524,6 @@
           </div>`;
       }).join("");
 
-      // Recent TX
       document.getElementById("recent-tx").innerHTML = userData.transactions.slice(0, 8).map(t => `
         <div class="card">
           <div class="row">
@@ -502,7 +537,6 @@
           </div>
         </div>`).join("");
 
-      // Debts
       const debtsTotal = userData.debts.filter(d => d.monthsLeft > 0).reduce((s, d) => s + d.amount, 0);
       document.getElementById("debts-total").textContent = fmt(debtsTotal);
       document.getElementById("debts-list").innerHTML = userData.debts.map(d => `
@@ -533,7 +567,6 @@
       showToast(`Pago de ${debt.name} registrado. Faltan ${debt.monthsLeft} meses.`);
     };
 
-    // Modals
     window.openModal = (type) => {
       const m = document.getElementById("modal-content");
       const pocketOpts = userData.pockets.map(p => `<option value="${p.id}">${p.name} (${fmt(p.balance)})</option>`).join("");
@@ -647,7 +680,6 @@
       closeModal();
     };
 
-    // Navigation
     window.switchTab = (tab, btn) => {
       ["home", "debts", "chat"].forEach(t => document.getElementById(`tab-${t}`).classList.add("hidden"));
       document.getElementById(`tab-${tab}`).classList.remove("hidden");
@@ -657,7 +689,6 @@
       document.getElementById("view-title").textContent = titles[tab];
     };
 
-    // Assistant
     function addMsg(text, sender = "bot") {
       const box = document.getElementById("chat-messages");
       const div = document.createElement("div");
